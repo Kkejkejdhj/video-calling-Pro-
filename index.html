@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calling Pro - RM Edition Premium</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+    
+    <script src="https://unpkg.com/peerjs@1.4.7/dist/peerjs.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    
+    <style>
+        :root {
+            --rm-gold: #FEBE10;
+            --rm-blue: #00529F;
+            --rm-dark: #070b10;
+            --rm-white: #FFFFFF;
+            --danger: #ff3b30;
+            --success: #34c759;
+            --glass: rgba(255, 255, 255, 0.1);
+        }
+
+        body, html {
+            margin: 0; padding: 0;
+            font-family: 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: radial-gradient(circle at top right, #001e4e, #000);
+            color: var(--rm-white);
+            height: 100vh; overflow: hidden;
+        }
+
+        .container {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            height: 100%; padding: 20px; box-sizing: border-box;
+        }
+
+        .card {
+            background: var(--glass);
+            backdrop-filter: blur(25px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            padding: 35px; border-radius: 24px;
+            width: 100%; max-width: 420px;
+            text-align: center; box-shadow: 0 25px 50px rgba(0,0,0,0.6);
+            transition: 0.4s ease;
+        }
+
+        .logo-ring {
+            width: 80px; height: 80px; margin: 0 auto 20px;
+            border: 2px solid var(--rm-gold); border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 35px; color: var(--rm-gold);
+            box-shadow: 0 0 20px rgba(254, 190, 16, 0.3);
+        }
+
+        input {
+            width: 100%; padding: 15px; margin-bottom: 20px;
+            border-radius: 12px; border: 1px solid rgba(255,255,255,0.1);
+            background: rgba(0,0,0,0.3); color: white; font-size: 16px; outline: none; box-sizing: border-box;
+        }
+
+        input:focus { border-color: var(--rm-gold); }
+
+        .btn-premium {
+            width: 100%; padding: 15px; border: none; border-radius: 12px;
+            background: linear-gradient(45deg, var(--rm-gold), #ffda77);
+            color: var(--rm-blue); font-weight: 800; cursor: pointer;
+            text-transform: uppercase; letter-spacing: 1px; transition: 0.3s;
+        }
+
+        .btn-premium:hover { transform: scale(1.02); box-shadow: 0 5px 15px rgba(254,190,16,0.4); }
+
+        /* Friends List Modern */
+        .friends-box {
+            margin-top: 25px; text-align: left;
+            max-height: 250px; overflow-y: auto;
+            background: rgba(0,0,0,0.4); border-radius: 15px; padding: 10px;
+        }
+
+        .friend-row {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 12px 15px; border-bottom: 1px solid rgba(255,255,255,0.05);
+            transition: 0.2s;
+        }
+
+        .friend-row:hover { background: rgba(255,255,255,0.05); border-radius: 10px; }
+
+        .status-badge {
+            width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 10px;
+            background: #555;
+        }
+        .online { background: var(--success); box-shadow: 0 0 10px var(--success); }
+
+        .action-icon {
+            font-size: 18px; cursor: pointer; margin-left: 15px; transition: 0.2s;
+        }
+        .call-icon { color: var(--rm-gold); }
+        .del-icon { color: var(--danger); opacity: 0.7; }
+
+        /* Modern Video UI */
+        #video-screen {
+            display: none; position: fixed; inset: 0; background: #000; z-index: 5000;
+        }
+        #remote-video { width: 100%; height: 100%; object-fit: cover; }
+        #local-video {
+            position: absolute; top: 30px; right: 30px;
+            width: 120px; height: 180px; border-radius: 16px;
+            border: 2px solid rgba(255,255,255,0.3); object-fit: cover;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .floating-controls {
+            position: absolute; bottom: 40px; left: 50%; transform: translateX(-50%);
+            display: flex; gap: 20px; background: rgba(0,0,0,0.6);
+            padding: 15px 30px; border-radius: 40px; backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .icon-btn {
+            width: 55px; height: 55px; border-radius: 50%; border: none;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 20px; cursor: pointer; color: white; background: rgba(255,255,255,0.1);
+            transition: 0.3s;
+        }
+        .icon-btn.hangup { background: var(--danger); font-size: 24px; }
+        .icon-btn:active { transform: scale(0.9); }
+
+        /* Premium Call Receiving Modal */
+        #call-receive-modal {
+            display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85);
+            backdrop-filter: blur(15px); z-index: 9999;
+            flex-direction: column; align-items: center; justify-content: center;
+        }
+
+        .caller-info { text-align: center; animation: slideUp 0.5s ease; }
+        .caller-avatar {
+            width: 120px; height: 120px; background: var(--rm-gold);
+            border-radius: 50%; margin-bottom: 20px; display: flex;
+            align-items: center; justify-content: center; font-size: 50px; color: var(--rm-blue);
+            box-shadow: 0 0 40px rgba(254, 190, 16, 0.4);
+        }
+
+        .receive-btns { display: flex; gap: 60px; margin-top: 50px; }
+        .r-btn {
+            width: 75px; height: 75px; border-radius: 50%; border: none;
+            color: white; font-size: 28px; cursor: pointer; transition: 0.3s;
+        }
+        .accept { background: var(--success); box-shadow: 0 0 20px rgba(52, 199, 89, 0.4); }
+        .reject { background: var(--danger); box-shadow: 0 0 20px rgba(255, 59, 48, 0.4); }
+
+        .fa-phone { transform: rotate(0deg); animation: ringing 0.5s infinite ease-in-out; }
+
+        @keyframes ringing { 0% {transform: rotate(-10deg)} 50% {transform: rotate(10deg)} 100% {transform: rotate(-10deg)} }
+        @keyframes slideUp { from {opacity: 0; transform: translateY(30px)} to {opacity: 1; transform: translateY(0)} }
+
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div id="login-form" class="card">
+            <div class="logo-ring"><i class="fas fa-crown"></i></div>
+            <h1 style="margin:0; font-size: 28px; letter-spacing: 1px;">CALLING PRO</h1>
+            <p style="color: #aaa; margin-bottom: 25px;">Premium RM Edition</p>
+            <input type="text" id="phone-number" placeholder="আপনার নম্বর দিন">
+            <button class="btn-premium" onclick="login()">প্রবেশ করুন</button>
+        </div>
+
+        <div id="main-dash" class="card hidden">
+            <div style="display:flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <div style="text-align: left;">
+                    <small style="color: #888; display: block;">স্বাগতম,</small>
+                    <span style="font-weight: bold; color: var(--rm-gold); font-size: 18px;" id="display-id">017...</span>
+                </div>
+                <div style="font-size: 12px; background: rgba(52, 199, 89, 0.2); color: #4cd964; padding: 4px 10px; border-radius: 20px;">● অনলাইন</div>
+            </div>
+
+            <div style="display: flex; gap: 8px;">
+                <input type="text" id="friend-id" placeholder="বন্ধুর নম্বর" style="margin: 0; padding: 12px;">
+                <button class="btn-premium" style="width: 70px; padding: 0;" onclick="addFriend()"><i class="fas fa-plus"></i></button>
+            </div>
+
+            <div class="friends-box" id="friends-list">
+                </div>
+        </div>
+    </div>
+
+    <div id="video-screen">
+        <video id="remote-video" autoplay playsinline></video>
+        <video id="local-video" autoplay muted playsinline></video>
+        
+        <div class="floating-controls">
+            <button class="icon-btn" onclick="toggleAudio()"><i id="mic-icon" class="fas fa-microphone"></i></button>
+            <button class="icon-btn hangup" onclick="endCall()"><i class="fas fa-phone-slash"></i></button>
+            <button class="icon-btn" onclick="toggleVideo()"><i id="vid-icon" class="fas fa-video"></i></button>
+        </div>
+    </div>
+
+    <div id="call-receive-modal">
+        <div class="caller-info">
+            <div class="caller-avatar"><i class="fas fa-user"></i></div>
+            <h2 style="margin: 0;">ইনকামিং ভিডিও কল</h2>
+            <div id="caller-id-display" style="font-size: 22px; color: var(--rm-gold); margin-top: 10px;">017XXXXXXXX</div>
+        </div>
+        <div class="receive-btns">
+            <button class="r-btn reject" onclick="endCall()"><i class="fas fa-phone-slash"></i></button>
+            <button class="r-btn accept" onclick="acceptCall()"><i class="fas fa-phone"></i></button>
+        </div>
+    </div>
+
+    <script>
+        // Firebase Configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyCrOiosHBZP530G1Dy8NbYUqI3pL12E9kM",
+            authDomain: "shakil-2a8b8.firebaseapp.com",
+            databaseURL: "https://shakil-2a8b8-default-rtdb.firebaseio.com",
+            projectId: "shakil-2a8b8",
+            storageBucket: "shakil-2a8b8.firebasestorage.app",
+            messagingSenderId: "14335527987",
+            appId: "1:14335527987:android:f3e004e2283e85a7b42746"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let peer, localStream, currentCall, incomingCallInstance;
+        let myNum = "";
+        let friends = JSON.parse(localStorage.getItem('rm_pro_friends') || '[]');
+
+        function login() {
+            myNum = document.getElementById('phone-number').value;
+            if(!myNum) return alert("নম্বর লিখুন!");
+
+            peer = new Peer('RM-' + myNum);
+
+            peer.on('open', () => {
+                document.getElementById('login-form').classList.add('hidden');
+                document.getElementById('main-dash').classList.remove('hidden');
+                document.getElementById('display-id').innerText = myNum;
+                
+                db.ref('status/' + myNum).set("online");
+                db.ref('status/' + myNum).onDisconnect().set("offline");
+
+                renderFriends();
+                listenOnlineStatus();
+            });
+
+            peer.on('call', (call) => {
+                incomingCallInstance = call;
+                document.getElementById('caller-id-display').innerText = call.peer.replace('RM-', '');
+                document.getElementById('call-receive-modal').style.display = 'flex';
+            });
+        }
+
+        function addFriend() {
+            const fId = document.getElementById('friend-id').value;
+            if(!fId || fId === myNum) return;
+            if(!friends.includes(fId)) {
+                friends.push(fId);
+                localStorage.setItem('rm_pro_friends', JSON.stringify(friends));
+                renderFriends();
+                listenOnlineStatus();
+            }
+            document.getElementById('friend-id').value = "";
+        }
+
+        function deleteFriend(fId) {
+            friends = friends.filter(id => id !== fId);
+            localStorage.setItem('rm_pro_friends', JSON.stringify(friends));
+            renderFriends();
+        }
+
+        function renderFriends() {
+            const list = document.getElementById('friends-list');
+            if(friends.length === 0) {
+                list.innerHTML = `<p style="text-align:center; color:#555; font-size:14px;">বন্ধুদের নম্বর যোগ করুন</p>`;
+                return;
+            }
+            list.innerHTML = "";
+            friends.forEach(fId => {
+                list.innerHTML += `
+                    <div class="friend-row">
+                        <div>
+                            <span class="status-badge" id="stat-${fId}"></span>
+                            <span>${fId}</span>
+                        </div>
+                        <div>
+                            <i class="fas fa-video action-icon call-icon" onclick="makeCall('${fId}')"></i>
+                            <i class="fas fa-trash-alt action-icon del-icon" onclick="deleteFriend('${fId}')"></i>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function listenOnlineStatus() {
+            friends.forEach(fId => {
+                db.ref('status/' + fId).on('value', (snap) => {
+                    const el = document.getElementById('stat-' + fId);
+                    if(el) {
+                        if(snap.val() === "online") el.classList.add('online');
+                        else el.classList.remove('online');
+                    }
+                });
+            });
+        }
+
+        async function makeCall(friendId) {
+            try {
+                localStream = await navigator.mediaDevices.getUserMedia({video: true, audio: true});
+                document.getElementById('local-video').srcObject = localStream;
+                document.getElementById('video-screen').style.display = 'block';
+                
+                const call = peer.call('RM-' + friendId, localStream);
+                handleCall(call);
+            } catch (e) { alert("ক্যামেরা এক্সেস দিন!"); }
+        }
+
+        async function acceptCall() {
+            document.getElementById('call-receive-modal').style.display = 'none';
+            try {
+                localStream = await navigator.mediaDevices.getUserMedia({video: true, audio: true});
+                document.getElementById('local-video').srcObject = localStream;
+                document.getElementById('video-screen').style.display = 'block';
+                incomingCallInstance.answer(localStream);
+                handleCall(incomingCallInstance);
+            } catch (e) { alert("ক্যামেরা সমস্যা!"); }
+        }
+
+        function handleCall(call) {
+            currentCall = call;
+            call.on('stream', (remote) => {
+                document.getElementById('remote-video').srcObject = remote;
+            });
+            call.on('close', () => endCall());
+        }
+
+        function endCall() {
+            if(currentCall) currentCall.close();
+            if(localStream) localStream.getTracks().forEach(t => t.stop());
+            document.getElementById('video-screen').style.display = 'none';
+            document.getElementById('call-receive-modal').style.display = 'none';
+            // Smoothly back to UI
+            if(!currentCall && !incomingCallInstance) return;
+            setTimeout(() => { location.reload(); }, 500);
+        }
+
+        function toggleAudio() {
+            const t = localStream.getAudioTracks()[0];
+            t.enabled = !t.enabled;
+            document.getElementById('mic-icon').className = t.enabled ? 'fas fa-microphone' : 'fas fa-microphone-slash';
+        }
+
+        function toggleVideo() {
+            const t = localStream.getVideoTracks()[0];
+            t.enabled = !t.enabled;
+            document.getElementById('vid-icon').className = t.enabled ? 'fas fa-video' : 'fas fa-video-slash';
+        }
+    </script>
+</body>
+</html>
